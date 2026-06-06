@@ -1,1 +1,1 @@
-# Pedigree_matrix_builder
+# pedigree_matrix_builder
