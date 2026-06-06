@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Matriz de Parentesco</title>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center">
+    <div class="bg-white p-8 rounded-lg shadow-md max-w-2xl w-full relative">
+        <img src="https://cdn-icons-png.flaticon.com/512/2917/2917995.png" alt="Icono de genética" class="absolute top-4 right-4 w-16 h-16">
+        <h1 class="text-3xl font-bold text-gray-700 mb-6">Generador de Matriz de Parentesco</h1>
+        <p class="text-sm text-gray-500 mb-4">Este software tiene una finalidad educativa.</p>
+        <form id="fileForm">
+            <label class="block mb-2 text-gray-700 font-semibold text-lg">Cargar archivo (.txt):</label>
+            <input type="file" id="fileInput" accept=".txt" class="block w-full mb-4 p-3 border border-gray-300 rounded-md">
+            <button type="button" id="generateBtn" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 text-lg">
+                Generar Matriz
+            </button>
+        </form>
+
+        <div id="output" class="mt-6 hidden">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">Matriz Generada</h2>
+            <pre id="matrixDisplay" class="bg-gray-100 p-4 rounded border border-gray-300 overflow-auto text-sm font-mono"></pre>
+            <button id="downloadBtn" class="mt-4 bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 text-lg">
+                Descargar Matriz
+            </button>
+            <button id="invertBtn" class="mt-4 bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600 text-lg">
+                Invertir Matriz
+            </button>
+        </div>
+
+        <div id="inverseOutput" class="mt-6 hidden">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">Matriz Inversa</h2>
+            <pre id="inverseMatrixDisplay" class="bg-gray-100 p-4 rounded border border-gray-300 overflow-auto text-sm font-mono"></pre>
+            <button id="downloadInverseBtn" class="mt-4 bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 text-lg">
+                Descargar Matriz Inversa
+            </button>
+        </div>
+
+        <footer class="mt-8 text-gray-600 text-sm">
+            <p>Creado por el PhD Nelson Cala Moreno.</p>
+        </footer>
+    </div>
+
+    <script>
+        function invertMatrix(matrix) {
+            const size = matrix.length;
+            const identity = Array.from({ length: size }, (_, i) => Array(size).fill(0).map((_, j) => (i === j ? 1 : 0)));
+            const augmented = matrix.map((row, i) => row.concat(identity[i]));
+
+            for (let i = 0; i < size; i++) {
+                let pivot = augmented[i][i];
+                if (pivot === 0) {
+                    alert('La matriz no es invertible.');
+                    return null;
+                }
+                for (let j = 0; j < augmented[i].length; j++) {
+                    augmented[i][j] /= pivot;
+                }
+                for (let k = 0; k < size; k++) {
+                    if (k !== i) {
+                        let factor = augmented[k][i];
+                        for (let j = 0; j < augmented[k].length; j++) {
+                            augmented[k][j] -= factor * augmented[i][j];
+                        }
+                    }
+                }
+            }
+
+            return augmented.map(row => row.slice(size));
+        }
+
+        document.getElementById('generateBtn').addEventListener('click', () => {
+            const fileInput = document.getElementById('fileInput');
+            const outputDiv = document.getElementById('output');
+            const matrixDisplay = document.getElementById('matrixDisplay');
+
+            if (!fileInput.files.length) {
+                alert('Por favor, cargue un archivo .txt.');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = () => {
+                const lines = reader.result.trim().split('\n');
+                const data = lines.map(line => line.trim().split(/\s+/).map(Number));
+
+                const animals = data.map(row => row[0]);
+                const sire = data.map(row => row[1]);
+                const dam = data.map(row => row[2]);
+                const numberAnimals = animals.length;
+
+                const A = Array.from({ length: numberAnimals }, () => Array(numberAnimals).fill(0));
+
+                for (let j = 0; j < numberAnimals; j++) {
+                    for (let i = 0; i <= j; i++) {
+                        if (j === i) {
+                            A[j][i] = 1 + 0.5 * (A[sire[j] - 1]?.[dam[j] - 1] || 0);
+                        } else {
+                            A[j][i] = 0.5 * (A[sire[j] - 1]?.[i] || 0) + 0.5 * (A[dam[j] - 1]?.[i] || 0);
+                            A[i][j] = A[j][i];
+                        }
+                    }
+                }
+
+                // Display matrix
+                let matrixText = 'Additive Genetic Relationships:\n    ' + animals.map(a => a.toString().padStart(8)).join('') + '\n';
+                A.forEach((row, index) => {
+                    matrixText += animals[index].toString().padStart(8) + row.map(v => v.toFixed(3).padStart(8)).join('') + '\n';
+                });
+
+                matrixDisplay.textContent = matrixText;
+                outputDiv.classList.remove('hidden');
+
+                // Download functionality
+                document.getElementById('downloadBtn').addEventListener('click', () => {
+                    const blob = new Blob([matrixText], { type: 'text/plain' });
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = 'animalsout.txt';
+                    link.click();
+                });
+
+                document.getElementById('invertBtn').addEventListener('click', () => {
+                    const inverseMatrix = invertMatrix(A);
+                    if (inverseMatrix) {
+                        const inverseOutputDiv = document.getElementById('inverseOutput');
+                        const inverseMatrixDisplay = document.getElementById('inverseMatrixDisplay');
+
+                        let inverseMatrixText = 'Inverse Genetic Relationships:\n    ' + animals.map(a => a.toString().padStart(8)).join('') + '\n';
+                        inverseMatrix.forEach((row, index) => {
+                            inverseMatrixText += animals[index].toString().padStart(8) + row.map(v => v.toFixed(3).padStart(8)).join('') + '\n';
+                        });
+
+                        inverseMatrixDisplay.textContent = inverseMatrixText;
+                        inverseOutputDiv.classList.remove('hidden');
+
+                        document.getElementById('downloadInverseBtn').addEventListener('click', () => {
+                            const blob = new Blob([inverseMatrixText], { type: 'text/plain' });
+                            const link = document.createElement('a');
+                            link.href = URL.createObjectURL(blob);
+                            link.download = 'inverse_animalsout.txt';
+                            link.click();
+                        });
+                    }
+                });
+            };
+
+            reader.readAsText(file);
+        });
+    </script>
+</body>
+</html>
